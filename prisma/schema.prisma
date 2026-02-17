@@ -1,0 +1,111 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String?
+  role          String    @default("user") // "admin" or "user"
+  isApproved    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  
+  documents     Document[]
+  workspaces    Workspace[]
+  notes         Note[]
+  questionHistory QuestionHistory[]
+  
+  @@index([email])
+}
+
+model Document {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  filename      String
+  originalName  String
+  fileType      String   // pdf, docx, txt
+  fileSize      Int
+  filePath      String   // Storage path or URL
+  extractedText String   @db.Text
+  uploadedAt    DateTime @default(now())
+  
+  workspaceDocuments WorkspaceDocument[]
+  questionHistory    QuestionHistory[]
+  notes              Note[]
+  
+  @@index([userId])
+  @@index([uploadedAt])
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  documents   WorkspaceDocument[]
+  
+  @@index([userId])
+}
+
+model WorkspaceDocument {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  documentId  String
+  document    Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  addedAt     DateTime  @default(now())
+  
+  @@unique([workspaceId, documentId])
+  @@index([workspaceId])
+  @@index([documentId])
+}
+
+model Note {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  type        String   // "youtube" or "document"
+  sourceUrl   String?  // YouTube URL if type is youtube
+  documentId  String?
+  document    Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  summary     String   @db.Text
+  detailedNotes String @db.Text
+  keyConcepts String   @db.Text
+  revisionNotes String @db.Text
+  createdAt   DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model QuestionHistory {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question    String   @db.Text
+  answer      String   @db.Text
+  sources     Json     // Array of {documentId, documentName, snippets[]}
+  usedWebSearch Boolean @default(false)
+  workspaceId String?
+  documentId  String?
+  document    Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  
+  @@index([userId])
+  @@index([createdAt])
+}
